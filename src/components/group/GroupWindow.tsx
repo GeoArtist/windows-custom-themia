@@ -140,6 +140,7 @@ export const GroupWindow: React.FC<GroupWindowProps> = ({ monitorId, viewId, gro
   });
 
   useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
     let timer: number | undefined;
     const unlistenPromise = getCurrentWindow().onMoved(() => {
       if (liveGroupRect) return;

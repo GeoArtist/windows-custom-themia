@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
+import { createDemoBackend } from "../demo/previewBackend";
 import { AppConfig } from "../types/config";
 
 export interface BackendGateway {
@@ -7,7 +8,7 @@ export interface BackendGateway {
   listen<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn>;
 }
 
-export const tauriBackend: BackendGateway = {
+const nativeTauriBackend: BackendGateway = {
   invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
     return invoke<T>(command, args);
   },
@@ -15,6 +16,18 @@ export const tauriBackend: BackendGateway = {
     return listen<T>(event, (ev) => handler(ev.payload));
   },
 };
+
+function resolveActiveBackend(): BackendGateway {
+  if (typeof window !== "undefined") {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("demo") === "1") {
+      return createDemoBackend(params.get("edit") === "1");
+    }
+  }
+  return nativeTauriBackend;
+}
+
+export const tauriBackend: BackendGateway = resolveActiveBackend();
 
 interface ConfigSaveQueue {
   enqueue(next: AppConfig): Promise<void>;

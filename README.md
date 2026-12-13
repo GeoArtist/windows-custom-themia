@@ -4,6 +4,17 @@ A native **Windows 10 / 11 dark-mode desktop widget dashboard** inspired by Them
 
 Widgets render directly on your desktop wallpaper as transparent, taskbar-hidden (`WS_EX_TOOLWINDOW`), desktop-anchored (`HWND_BOTTOM`) overlays with multi-monitor physical-DPI positioning, live zero-key weather & market sparklines, full direct-manipulation Edit Mode, and a custom dark Settings app featuring a native Win32 multi-monitor screen eyedropper.
 
+## Preview
+
+### Desktop Dashboard (Clock, Weather, Crypto, Forex, Metals, Stocks & ViewBar)
+![Custom Themia desktop widget dashboard](docs/preview-desktop.png)
+
+### Direct-Manipulation Edit Mode (8-Way Resize, Drag-and-Squeeze & Undo)
+![Custom Themia desktop edit mode](docs/preview-edit-mode.png)
+
+### Dark Settings & Live Theme Preview
+![Custom Themia dark settings and theme customization](docs/preview-settings-style.png)
+
 ## Features
 
 - **Native Windows Desktop Layer & Single-Instance Safety** — Frameless transparent WebView2 windows anchored cleanly behind regular applications (`WM_WINDOWPOSCHANGING` subclass with safe `WM_NCDESTROY` cleanup), hidden from the taskbar, protected by a Windows single-instance Mutex, and controlled via the Windows System Tray.
@@ -86,10 +97,14 @@ Produces `src-tauri\target\release\custom-themia.exe` compiled with `--features 
 │   ├── build-release.ps1            # MinGW GNU + --features custom-protocol release build
 │   └── run-dev.ps1                  # Dev mode launcher
 ├── docs/
-│   └── ARCHITECTURE.md              # Architecture, DI & Win32 integration documentation
+│   ├── ARCHITECTURE.md              # Architecture, DI & Win32 integration documentation
+│   ├── preview-desktop.png          # Desktop widget dashboard screenshot
+│   ├── preview-edit-mode.png        # Direct-manipulation Edit Mode screenshot
+│   └── preview-settings-style.png   # Dark Settings & theme preview screenshot
 ├── src/
 │   ├── main.tsx                     # Window bootstrap & bundled monospace fonts
 │   ├── App.tsx                      # Multi-window query router (group / widget / viewbar / settings)
+│   ├── demo/                        # Deterministic ?demo=1 preview backend & desktop stage
 │   ├── domain/                      # Pure, zero-I/O domain modules (fully unit-tested)
 │   │   ├── constants.ts             # Canonical dimensions (360x210, 736, 368) & clamps
 │   │   ├── color.ts                 # HSV/RGB/HEX conversions & hex normalization

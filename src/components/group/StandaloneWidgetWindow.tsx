@@ -68,6 +68,7 @@ export const StandaloneWidgetWindow: React.FC<StandaloneWidgetWindowProps> = ({
   });
 
   useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
     let timer: number | undefined;
     let lastHoverCheck = 0;
 
