@@ -1,0 +1,44 @@
+{
+  "name": "custom-themia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Custom Windows 10/11 dark-mode desktop widget dashboard inspired by Themia, built with Tauri v2, Rust, React, TypeScript, Vite+, and Fallow.",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "tsc --noEmit && vp build",
+    "preview": "vp preview",
+    "tauri": "tauri",
+    "check": "vp check",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run",
+    "fallow": "fallow --summary",
+    "fallow:check": "fallow dead-code && fallow dupes --threshold 1",
+    "rust:fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
+    "rust:clippy": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "rust:test": "cargo test --manifest-path src-tauri/Cargo.toml --offline",
+    "verify": "vp check && tsc --noEmit && vp test run && fallow dead-code && fallow dupes --threshold 1 && vp build"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "@fontsource/jetbrains-mono": "^5.2.5",
+    "@fontsource/share-tech-mono": "^5.2.5",
+    "@fontsource/space-mono": "^5.2.5",
+    "@tauri-apps/api": "^2.2.0",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.7",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.0.6",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fallow": "^3.57.0",
+    "typescript": "^5.7.3",
+    "vite-plus": "^1.10.0"
+  }
+}

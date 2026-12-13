@@ -1,0 +1,21 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.tmp
+*.log
+
+# Local tooling / AI agent skills
+.agents/
+.fallow/
+skills-lock.json
+node_modules/
+.env
+.env.local
+
+# Build outputs
+dist/
+src-tauri/target/

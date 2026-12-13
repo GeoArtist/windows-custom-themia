@@ -1,0 +1,562 @@
+/* ==================== GROUP WINDOW (DESKTOP) ==================== */
+
+.group-window {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.group-window--edit {
+  cursor: default;
+}
+
+body.is-dragging-widget,
+body.is-dragging-widget * {
+  cursor: grabbing !important;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 4px 4px;
+  border-radius: 3px;
+  background: rgba(16, 16, 20, 0.28);
+  color: #d8dce0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: default;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.group-header--draggable {
+  cursor: grab;
+}
+
+.group-header--draggable:active {
+  cursor: grabbing;
+}
+
+.group-header__left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.group-header__grip {
+  color: var(--accent, #22c55e);
+}
+
+.group-header__icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent, #22c55e);
+  flex-shrink: 0;
+}
+
+.group-header__title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.group-header__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(24, 24, 28, 0.45);
+  color: #c4c4cc;
+  cursor: pointer;
+  transition:
+    color 0.12s ease,
+    background-color 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.group-header__btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.group-header__btn--settings {
+  opacity: 0;
+}
+
+.group-header:hover .group-header__btn--settings,
+.group-window--edit .group-header__btn--settings {
+  opacity: 1;
+}
+
+.group-grid {
+  display: grid;
+  align-items: stretch;
+}
+
+.group-empty-card {
+  grid-column: 1 / -1;
+  padding: 20px 14px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  color: #a1a1aa;
+  font-family: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.group-empty-card:hover {
+  border-color: var(--accent, #22c55e);
+  color: #ffffff;
+}
+
+/* ==================== VIEW BAR ==================== */
+
+.viewbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(20, 20, 22, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.viewbar__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #b4b4bc;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.viewbar--l .viewbar__btn {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.viewbar--xl .viewbar__btn {
+  padding: 10px 18px;
+  font-size: 15.5px;
+}
+
+.viewbar__btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.viewbar__btn--active {
+  background: var(--accent-soft, rgba(34, 197, 94, 0.22));
+  border-color: var(--accent, #22c55e);
+  color: #ffffff;
+}
+
+.viewbar__btn--active svg {
+  color: var(--accent, #22c55e);
+}
+
+/* ==================== EDIT MODE DRAG OVERLAY ==================== */
+
+.group-grid-wrap {
+  position: relative;
+}
+
+.group-drag-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  cursor: grab;
+  background: transparent;
+}
+
+.group-drag-overlay:active {
+  cursor: grabbing;
+  background: var(--accent-soft, rgba(34, 197, 94, 0.14));
+}
+
+.group-edit-badge {
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--accent-soft, rgba(34, 197, 94, 0.22));
+  color: var(--accent, #22c55e);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* ==================== STANDALONE WIDGET, IN-GROUP REORDER & RESIZE HANDLES ==================== */
+
+.group-window {
+  position: relative;
+}
+
+.widget-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.widget-slot > .widget-card {
+  flex: 1;
+}
+
+.widget-slot--edit {
+  cursor: grab;
+}
+
+.widget-slot--edit:active {
+  cursor: grabbing;
+}
+
+.widget-slot--dragging {
+  opacity: 0.45;
+}
+
+.widget-slot--drop {
+  outline: 2px solid var(--accent, #22c55e);
+  outline-offset: -2px;
+}
+
+.widget-edit-controls {
+  position: absolute;
+  top: 4px;
+  right: 26px;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.widget-edit-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.52);
+  color: var(--accent, #22c55e);
+  cursor: grab;
+}
+
+.widget-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.58);
+  color: #f4f4f5;
+  cursor: pointer;
+}
+
+.widget-edit-btn:hover {
+  background: var(--accent, #22c55e);
+  color: #061308;
+}
+
+.standalone-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.standalone-window > .widget-card {
+  flex: 1;
+  height: 100%;
+}
+
+.standalone-window .market-widget {
+  height: 100%;
+  min-height: 182px;
+}
+
+.standalone-size-pill {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(10, 12, 14, 0.88);
+  border: 1px solid var(--accent, #22c55e);
+  color: var(--accent, #22c55e);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ==================== INDEPENDENT FLOW LAYOUT + 8-WAY RESIZE HANDLES + TREE ACTIONS ==================== */
+
+.group-flow {
+  display: grid;
+  justify-content: start;
+  align-items: start;
+  align-content: start;
+  flex: 1;
+  min-height: 0;
+}
+
+.group-flow .widget-slot {
+  min-width: 0;
+}
+
+.widget-slot--drop-before::before,
+.widget-slot--drop-after::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  border-radius: 3px;
+  background: var(--accent, #22c55e);
+  box-shadow: 0 0 12px var(--accent-glow, rgba(34, 197, 94, 0.85));
+  z-index: 45;
+  pointer-events: none;
+}
+
+.widget-slot--drop-before::before {
+  left: -6px;
+}
+
+.widget-slot--drop-after::after {
+  right: -6px;
+}
+
+.widget-slot--drop-before > .widget-card {
+  box-shadow: inset 5px 0 14px var(--accent-glow, rgba(34, 197, 94, 0.35));
+}
+
+.widget-slot--drop-after > .widget-card {
+  box-shadow: inset -5px 0 14px var(--accent-glow, rgba(34, 197, 94, 0.35));
+}
+
+.widget-slot--custom-h .clock-widget,
+.widget-slot--custom-h .weather-widget,
+.widget-slot--custom-h .market-widget,
+.standalone-window--custom-h .clock-widget,
+.standalone-window--custom-h .weather-widget,
+.standalone-window--custom-h .market-widget {
+  min-height: 0 !important;
+}
+
+.group-window--drop-hover {
+  box-shadow: inset 0 0 28px var(--accent-glow, rgba(34, 197, 94, 0.28));
+}
+
+.group-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft, rgba(34, 197, 94, 0.16));
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.group-drop-banner {
+  padding: 6px 12px;
+  border-radius: 5px;
+  background: rgba(12, 14, 18, 0.94);
+  border: 1px solid var(--accent, #22c55e);
+  color: var(--accent, #22c55e);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  max-width: 92%;
+}
+
+.widget-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: rgba(16, 18, 20, 0.95);
+  border: 1px solid var(--accent, #22c55e);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+  max-width: 220px;
+}
+
+.widget-drag-ghost__name {
+  color: #f4f4f5;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-drag-ghost__hint {
+  color: var(--accent, #22c55e);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-flow .widget-slot > .widget-card {
+  width: 100%;
+  height: 100%;
+}
+
+.group-flow .group-empty-card {
+  width: 100%;
+}
+
+.widget-size-tag {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(10, 12, 14, 0.88);
+  border: 1px solid var(--accent, #22c55e);
+  color: var(--accent, #22c55e);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.group-header__btn--revert {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.group-header__btn--revert:hover {
+  background: rgba(245, 158, 11, 0.38);
+  color: #fef3c7;
+}
+
+/* 8-direction resize handles (N, S, E, W, NE, NW, SE, SW) */
+.rh {
+  position: absolute;
+  z-index: 35;
+}
+
+.rh--widget {
+  z-index: 25;
+}
+
+.rh--n {
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+
+.rh--s {
+  bottom: 0;
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+
+.rh--e {
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 5px;
+  cursor: ew-resize;
+}
+
+.rh--w {
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 5px;
+  cursor: ew-resize;
+}
+
+.rh--nw {
+  top: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
+}
+
+.rh--ne {
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nesw-resize;
+}
+
+.rh--sw {
+  bottom: 0;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nesw-resize;
+}
+
+.rh--se {
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
+}
+
+.rh--n:hover,
+.rh--s:hover,
+.rh--e:hover,
+.rh--w:hover {
+  background: var(--accent-glow, rgba(34, 197, 94, 0.45));
+}
+
+.rh--group.rh--nw,
+.rh--group.rh--ne,
+.rh--group.rh--sw,
+.rh--group.rh--se {
+  background: var(--accent-glow, rgba(34, 197, 94, 0.55));
+  border-radius: 1px;
+}
+
+.rh--widget.rh--nw,
+.rh--widget.rh--ne,
+.rh--widget.rh--sw,
+.rh--widget.rh--se {
+  width: 8px;
+  height: 8px;
+  background: var(--accent-glow, rgba(56, 189, 248, 0.55));
+  border-radius: 1px;
+}
+
+.rh--nw:hover,
+.rh--ne:hover,
+.rh--sw:hover,
+.rh--se:hover {
+  background: var(--accent, #22c55e);
+}

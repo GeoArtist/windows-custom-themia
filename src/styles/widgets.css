@@ -1,0 +1,347 @@
+/* ==================== WIDGET CARD ==================== */
+
+.widget-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.widget-card--edit {
+  outline: 1px dashed var(--accent, #22c55e);
+  outline-offset: -1px;
+}
+
+.widget-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
+.widget-card__title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+
+.widget-card__header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.widget-card__gear,
+.widget-card__floating-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.widget-card__floating-gear {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+}
+
+.widget-card:hover .widget-card__gear,
+.widget-card:hover .widget-card__floating-gear,
+.widget-card--edit .widget-card__gear,
+.widget-card--edit .widget-card__floating-gear {
+  opacity: 0.9;
+}
+
+.widget-card__gear:hover,
+.widget-card__floating-gear:hover {
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 1;
+}
+
+.widget-card__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.widget-loading,
+.widget-error {
+  padding: 20px 14px;
+  font-size: 11px;
+  color: #9ca3af;
+  text-align: center;
+}
+
+.widget-error {
+  color: #f87171;
+  word-break: break-word;
+}
+
+/* ==================== CLOCK WIDGET ==================== */
+
+.clock-widget {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 14px;
+  min-height: 182px;
+  text-align: center;
+}
+
+.clock-widget__time {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-widget__date {
+  margin-top: 8px;
+  letter-spacing: 0.02em;
+}
+
+/* ==================== WEATHER WIDGET ==================== */
+
+.weather-header-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(215, 255, 215, 0.85);
+  max-width: 175px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weather-widget {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 14px 12px;
+  min-height: 182px;
+  gap: 10px;
+}
+
+.weather-widget__main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.weather-widget__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f3f4f6;
+  flex-shrink: 0;
+}
+
+.weather-widget__temp-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.weather-widget__temp-row {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1;
+  gap: 3px;
+}
+
+.weather-widget__temp {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-widget__unit {
+  margin-top: 4px;
+}
+
+.weather-widget__condition {
+  margin-top: 3px;
+}
+
+.weather-widget__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: center;
+}
+
+.weather-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.weather-metric__icon {
+  color: #8e939a;
+}
+
+.weather-metric__label {
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+
+.weather-metric__value {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== MARKET WIDGET & SPARKLINE ==================== */
+
+.market-widget {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 182px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px 10px;
+  gap: 6px;
+}
+
+.market-widget__top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.market-widget__badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.market-widget__price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.1;
+}
+
+.market-widget__price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.market-widget__currency {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.market-widget__status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #a1a1aa;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.market-widget__chart {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.sparkline-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.sparkline-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.sparkline-empty {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.sparkline-time {
+  position: absolute;
+  bottom: 4px;
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.42);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sparkline-time--left {
+  left: 2px;
+}
+
+.sparkline-time--right {
+  right: 2px;
+}
+
+.sparkline-tooltip {
+  position: absolute;
+  top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 3px 6px;
+  background: rgba(12, 12, 14, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 10px;
+  font-weight: 600;
+  color: #f4f4f5;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.sparkline-tooltip__time {
+  font-size: 9px;
+  color: #9ca3af;
+}
