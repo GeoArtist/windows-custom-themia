@@ -391,11 +391,22 @@ pub fn sync_windows(app: &AppHandle, cfg: &AppConfig) {
     let _ = app.emit("config-updated", cfg);
 }
 
+#[cfg(windows)]
+fn focus_window_foreground(window: &tauri::WebviewWindow) {
+    if let Ok(hwnd) = window.hwnd() {
+        win_desktop::focus_window(hwnd.0 as isize);
+    }
+}
+
+#[cfg(not(windows))]
+fn focus_window_foreground(_window: &tauri::WebviewWindow) {}
+
 pub fn open_settings_window(app: &AppHandle, section: Option<String>) {
     if let Some(win) = app.get_webview_window("settings") {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
+        focus_window_foreground(&win);
         if let Some(sec) = section {
             let _ = win.emit("settings-navigate", sec);
         }
@@ -407,14 +418,20 @@ pub fn open_settings_window(app: &AppHandle, section: Option<String>) {
         None => "index.html?window=settings".to_string(),
     };
 
-    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
+    if let Ok(win) = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url.into()))
         .title("Custom Themia — Ustawienia")
         .inner_size(1080.0, 760.0)
         .min_inner_size(860.0, 580.0)
         .center()
         .decorations(true)
         .transparent(false)
-        .build();
+        .focused(true)
+        .build()
+    {
+        let _ = win.show();
+        let _ = win.set_focus();
+        focus_window_foreground(&win);
+    }
 }
 
 #[cfg(test)]

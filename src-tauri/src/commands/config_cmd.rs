@@ -39,7 +39,7 @@ pub async fn save_app_config(
     }
 
     if new_config.general.autostart != prev_autostart {
-        let _ = win_desktop::set_autostart(new_config.general.autostart);
+        win_desktop::set_autostart(new_config.general.autostart)?;
     }
 
     config::save_config(&new_config)?;

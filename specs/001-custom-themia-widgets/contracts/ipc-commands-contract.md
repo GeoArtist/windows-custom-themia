@@ -5,9 +5,9 @@
 ### Configuration & System (`commands/config_cmd.rs`)
 | Command | Arguments | Returns | Notes |
 |---------|-----------|---------|-------|
-| `get_config` | none | `AppConfig` | Syncs live Windows autostart registry state |
+| `get_config` | none | `AppConfig` | Syncs live Windows autostart registry state (`Run` + `StartupApproved\Run`) |
 | `has_edit_snapshot` | none | `bool` | Whether a pre-edit rollback snapshot exists |
-| `save_app_config` | `{ newConfig: AppConfig }` | `AppConfig` | Async; snapshots on `editMode: false -> true`; skips `sync_windows` when topology unchanged |
+| `save_app_config` | `{ newConfig: AppConfig }` | `AppConfig` | Async; updates `HKCU\...\Run` (`"<exe>" --autostart`) and propagates registry errors; snapshots on `editMode: false -> true`; skips `sync_windows` when topology unchanged |
 | `revert_edit_session` | none | `AppConfig` | Async; restores pre-edit snapshot & exits Edit Mode |
 | `reset_config` | none | `AppConfig` | Async; resets to v5 factory defaults |
 | `export_config_json` | none | `string` | Pretty-printed JSON export |
@@ -15,7 +15,7 @@
 | `get_monitors` | none | `MonitorInfo[]` | Enumerates physical monitors & scale factors |
 | `get_installed_fonts` | none | `string[]` | Enumerates installed Windows font families |
 | `pick_screen_color` | none | `string \| null` | Async; launches Win32 layered pipette overlay across virtual desktop |
-| `open_settings` | `{ section?: string }` | `void` | Async; focuses or spawns Settings window |
+| `open_settings` | `{ section?: string }` | `void` | Async; spawns or unminimizes/shows/focuses Settings window to foreground (also triggered by `Local\CustomThemiaOpenSettingsEvent` on secondary launch) |
 | `trigger_refresh_all` | none | `void` | Emits `"force-refresh-data"` to all windows |
 | `quit_app` | none | `void` | Async; cleans subclasses, closes windows, removes tray icon, exits |
 

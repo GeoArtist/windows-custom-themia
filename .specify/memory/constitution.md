@@ -3,7 +3,7 @@
 ## Core Principles
 
 ### I. Native Windows Desktop-Layer Integration (NON-NEGOTIABLE)
-All desktop widget windows (`grp__*`, `wdg__*`, `vbar__*`) MUST render as frameless, transparent, taskbar-hidden (`WS_EX_TOOLWINDOW`) native Tauri v2 / WebView2 windows anchored cleanly to the Windows desktop layer (`HWND_BOTTOM` via `WM_WINDOWPOSCHANGING` subclassing, safely cleaned up on `WM_NCDESTROY`) without attaching cross-process input queues to `explorer.exe`. A single-instance Windows Mutex (`Local\CustomThemiaSingleInstanceMutex`) MUST prevent duplicate widget overlays, and system tray exit MUST terminate all windows and remove the tray icon cleanly.
+All desktop widget windows (`grp__*`, `wdg__*`, `vbar__*`) MUST render as frameless, transparent, taskbar-hidden (`WS_EX_TOOLWINDOW`) native Tauri v2 / WebView2 windows anchored cleanly to the Windows desktop layer (`HWND_BOTTOM` via `WM_WINDOWPOSCHANGING` subclassing, safely cleaned up on `WM_NCDESTROY`) without attaching cross-process input queues to `explorer.exe`. Cold startup MUST launch minimized to the System Tray (desktop widgets visible, Settings closed unless `--open-settings`/`--settings` is passed). A single-instance Windows Mutex (`Local\CustomThemiaSingleInstanceMutex`) paired with a named activation event (`Local\CustomThemiaOpenSettingsEvent`) and `AllowSetForegroundWindow` MUST prevent duplicate instances while ensuring any subsequent launch from an `.exe`, shortcut, or icon (unless invoked with `--autostart`) opens, restores, and focuses the Settings window. Windows autostart (`HKCU\...\Run`) MUST write `"<exe>" --autostart` and respect/clear `StartupApproved\Run`, and system tray exit MUST terminate all windows and remove the tray icon cleanly.
 
 ### II. Dark-Mode-Only Brutalist Terminal Aesthetic (NON-NEGOTIABLE)
 Custom Themia is intentionally **dark-mode only** — no light themes or light-mode toggles SHALL be introduced. All cards default to a crisp dark charcoal terminal palette (`#181818` surface, `#0c890c` header bar, `#22c55e` primary accent, `#16c656` positive / `#ef4444` negative trend sparklines, monospace typography), while exposing full dark-theme presets (`Terminal`, `Domyślny`, `Północ`, `Szkło`, `Amber CRT`, plus persistent `Własny` snapshot) and an integrated dark Color Picker dialog with native Win32 multi-monitor screen eyedropper.
@@ -48,4 +48,4 @@ Custom Themia is a 100% clean-room implementation inspired visually and function
 
 This Constitution is the authoritative engineering baseline for `windows-custom-themia`. Amendments MUST follow semantic versioning (`MAJOR` for removing/redefining a non-negotiable principle, `MINOR` for adding principles or gates, `PATCH` for clarifications). Every feature `spec.md` and `plan.md` MUST include a Constitution Check verifying Principles I–VIII.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-13
+**Version**: 1.0.1 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-14

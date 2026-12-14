@@ -1,6 +1,6 @@
 # Implementation Plan: Custom Themia — Windows Desktop Widget Dashboard
 
-**Branch**: `001-custom-themia-widgets` | **Date**: 2026-12-13 | **Spec**: [spec.md](./spec.md)
+**Branch**: `001-custom-themia-widgets` | **Date**: 2026-12-14 | **Spec**: [spec.md](./spec.md)
 
 **Input**: Feature specification from `/specs/001-custom-themia-widgets/spec.md`
 
@@ -21,7 +21,7 @@ Deliver a modular, clean-room Windows 10/11 dark-mode desktop widget dashboard (
 
 **Testing**:
 - Frontend: 5 Vitest unit test suites (`tests/*.test.ts`) verifying color math, 8-way layout geometry, drop-slot hit-testing, immutable config mutations, formatters/ticker parsing, and serialized DI config persistence queue
-- Backend: Rust unit tests (`cargo test --offline --lib`) verifying v5 default schema, v4→v5 config migrations, window label sanitization, and `window_topology_signature`
+- Backend: Rust unit tests (`cargo test --offline --lib`) verifying v5 default schema, v4→v5 config migrations, window label sanitization, `window_topology_signature`, CLI launch flags (`--autostart`, `--open-settings`), autostart command formatting/upgrade, and `StartupApproved\Run` byte decoding
 - Quality Gate: `vp run verify` + `cargo fmt --check` + `cargo clippy --all-targets -- -D warnings` + `cargo test` + release build (`--features custom-protocol`)
 
 **Target Platform**: Windows 10 / 11 (x86_64, multi-monitor, mixed DPI, WebView2)
@@ -34,13 +34,13 @@ Deliver a modular, clean-room Windows 10/11 dark-mode desktop widget dashboard (
 
 | Principle | Status | Verification Evidence |
 |-----------|--------|-----------------------|
-| **I. Native Windows Desktop-Layer Integration** | PASS | `win_desktop.rs` implements `Local\CustomThemiaSingleInstanceMutex`, `WS_EX_TOOLWINDOW`, `HWND_BOTTOM` + `WM_WINDOWPOSCHANGING` subclass with `WM_NCDESTROY` cleanup, and `state::clean_shutdown` removes tray icon before exit. |
+| **I. Native Windows Desktop-Layer Integration** | PASS | `win_desktop.rs` implements `Local\CustomThemiaSingleInstanceMutex` + `Local\CustomThemiaOpenSettingsEvent` + `AllowSetForegroundWindow` activation, minimized-to-tray cold start, `StartupApproved\Run`-aware `--autostart` registry management, `WS_EX_TOOLWINDOW`, `HWND_BOTTOM` + `WM_WINDOWPOSCHANGING` subclass with `WM_NCDESTROY` cleanup, and `state::clean_shutdown` removes tray icon before exit. |
 | **II. Dark-Mode-Only Brutalist Aesthetic** | PASS | Only 5 dark presets + persistent `Własny` (`DARK_THEME_PRESETS`); custom dark `ColorPicker` dialog with native Win32 pipette cursor (`run_screen_eyedropper`). |
 | **III. Uniform Card Geometry & Direct Manipulation** | PASS | All widgets default to `360 × 210 px` (`src/domain/constants.ts`); `useWidgetDrag` pure pointer drag with `grabbing` cursor & squeeze insertion; `beginPointerResize` 8-way handles; `edit_snapshot` rollback. |
 | **IV. Multi-Monitor Physical DPI & Async IPC** | PASS | `window_manager.rs` & `layout_cmd.rs` use `PhysicalPosition`/`PhysicalSize`; window-syncing commands are `async`; `window_topology_signature` prevents churn on style edits. |
 | **V. Resilient Zero-Key Live Data** | PASS | Open-Meteo (`providers/weather.rs`) and Yahoo Finance + CoinGecko (5s timeout) + Binance (`providers/market.rs`) with TTL caches. |
-| **VI. Strict Automated Quality Gates** | PASS | `vp run verify` (Oxfmt, Oxlint, strict `tsc`, 19 Vitest tests, Fallow `0` dead code & `< 1%` dupes, `vp build`) + `cargo fmt` + `cargo clippy -D warnings` + 6 Rust unit tests + release `--features custom-protocol`. |
-| **VII. Modular Architecture, SRP, DRY & DI** | PASS | Pure `src/domain/`, injectable `BackendGateway`, shared `useWindowAutoSize`/`usePointerResize`/`useAutoRefresh`, split `SettingsSidebar`/`ColorPicker`/`widget-forms`/`WidgetRenderer`, 6 modular CSS files, slim 88-line Rust `lib.rs` + `commands/` + `state.rs` + `tray.rs`. |
+| **VI. Strict Automated Quality Gates** | PASS | `vp run verify` (Oxfmt, Oxlint, strict `tsc`, 19 Vitest tests, Fallow `0` dead code & `< 1%` dupes, `vp build`) + `cargo fmt` + `cargo clippy -D warnings` + 10 Rust unit tests + release `--features custom-protocol`. |
+| **VII. Modular Architecture, SRP, DRY & DI** | PASS | Pure `src/domain/`, injectable `BackendGateway`, shared `useWindowAutoSize`/`usePointerResize`/`useAutoRefresh`, split `SettingsSidebar`/`ColorPicker`/`widget-forms`/`WidgetRenderer`, 6 modular CSS files, slim Rust `lib.rs` composition root + `commands/` + `state.rs` + `tray.rs`. |
 | **VIII. Clean-Room Implementation** | PASS | 100% original TypeScript, CSS, and Rust code; zero third-party reverse engineering or redistributed proprietary assets. |
 
 **Gate Result**: ALL 8 GATES PASSED.
@@ -109,12 +109,12 @@ specs/001-custom-themia-widgets/
     ├── rustfmt.toml                 # Rust formatting rules
     └── src/
         ├── main.rs                  # Windows GUI entry point
-        ├── lib.rs                   # Slim composition root (88 lines)
+        ├── lib.rs                   # Slim composition root (setup, tray, single-instance listener & IPC wiring)
         ├── state.rs                 # AppState, clean_shutdown & drop-hover hit-testing
         ├── tray.rs                  # Windows System Tray menu & click handlers
         ├── config.rs                # Config structs, defaults, v4->v5 migration & unit tests
-        ├── window_manager.rs        # Multi-monitor PhysicalPosition sync, topology sig & unit tests
-        ├── win_desktop.rs           # Mutex, HWND_BOTTOM subclass, fonts, autostart & Win32 pipette overlay
+        ├── window_manager.rs        # Multi-monitor PhysicalPosition sync, foreground Settings focus, topology sig & unit tests
+        ├── win_desktop.rs           # Mutex + Named Event activation, HWND_BOTTOM subclass, fonts, StartupApproved autostart, Win32 pipette & unit tests
         ├── commands/                # config_cmd.rs, layout_cmd.rs, data_cmd.rs
         └── providers/               # weather.rs (Open-Meteo), market.rs (Yahoo/CoinGecko/Binance)
 ```

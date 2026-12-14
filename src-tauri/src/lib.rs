@@ -28,6 +28,18 @@ pub fn run() {
         .manage(AppState::new(initial_config, http))
         .setup(|app| {
             tray::setup_tray(app)?;
+            win_desktop::ensure_autostart_args();
+
+            let app_for_activate = app.handle().clone();
+            win_desktop::start_single_instance_listener(move || {
+                let handle = app_for_activate.clone();
+                if handle.state::<AppState>().allow_exit.load(Ordering::SeqCst) {
+                    return;
+                }
+                tauri::async_runtime::spawn(async move {
+                    window_manager::open_settings_window(&handle, None);
+                });
+            });
 
             let state = app.state::<AppState>();
             let snapshot = {
@@ -39,7 +51,9 @@ pub fn run() {
             };
 
             window_manager::sync_windows(app.handle(), &snapshot);
-            window_manager::open_settings_window(app.handle(), None);
+            if win_desktop::should_open_settings_on_launch() {
+                window_manager::open_settings_window(app.handle(), None);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

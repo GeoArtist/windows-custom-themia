@@ -60,3 +60,12 @@ description: "Complete reproducible task breakdown for Custom Themia Windows Des
 - [X] T020 Author 5 Vitest unit test suites (`tests/{color,layout,config-mutations,formatters,backend-gateway}.test.ts`) covering pure domain & DI queue logic
 - [X] T021 Author Spec Kit constitution (`.specify/memory/constitution.md`), `specs/001-custom-themia-widgets/*`, `README.md`, and `docs/ARCHITECTURE.md`
 - [X] T022 Pass full verification gate (`vp run verify`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --offline`, release `--features custom-protocol`) and initialize clean Git repository
+
+---
+
+## Phase 7: Startup Lifecycle, Single-Instance Settings Activation & Autostart Hardening
+
+- [X] T023 Start minimized to System Tray by default (widgets visible, Settings closed unless `--open-settings`/`--settings`) in `src-tauri/src/lib.rs`
+- [X] T024 Replace `FindWindowW`-only second-instance check with Win32 Named Event (`Local\CustomThemiaOpenSettingsEvent`), `AllowSetForegroundWindow(ASFW_ANY)`, background listener, and foreground Settings focus/restore in `src-tauri/src/win_desktop.rs`, `src-tauri/src/window_manager.rs`, and `src-tauri/src/lib.rs`
+- [X] T025 Harden Windows autostart (`HKCU\...\Run` with `"<exe>" --autostart`, automatic upgrade for current exe, `StartupApproved\Run` check & override clear, error propagation in `save_app_config`) and add 4 Rust unit tests in `src-tauri/src/win_desktop.rs` and `src-tauri/src/commands/config_cmd.rs`
+- [X] T026 Verify `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, 10 Rust unit tests, release `custom-themia.exe` build, live 6-step Windows single-instance E2E test, and update Spec Kit documentation

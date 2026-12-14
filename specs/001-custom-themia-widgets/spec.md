@@ -20,8 +20,8 @@ A Windows 10/11 user wants an always-available dark terminal-style widget dashbo
 
 **Acceptance Scenarios**:
 
-1. **Given** `custom-themia.exe` starts for the first time, **When** no `%APPDATA%\custom-themia\config.json` exists, **Then** a v5 default configuration is created with `Group` (Clock, Weather Olsztyn, BTC, ETH, USD/PLN, EUR/PLN, XAUT, XAGM) and `Akcje` (NVDA, ANT, INTC, AMD, TSLA, SPCX), all sized `360 × 210 px` inside `736 px` 2-column groups.
-2. **Given** a second instance of `custom-themia.exe` is launched, **When** the process starts, **Then** the Windows single-instance Mutex detects the existing instance and exits immediately without duplicating desktop widgets.
+1. **Given** `custom-themia.exe` starts for the first time, **When** no `%APPDATA%\custom-themia\config.json` exists, **Then** a v5 default configuration is created with `Group` (Clock, Weather Olsztyn, BTC, ETH, USD/PLN, EUR/PLN, XAUT, XAGM) and `Akcje` (NVDA, ANT, INTC, AMD, TSLA, SPCX), all sized `360 × 210 px` inside `736 px` 2-column groups, and the app starts minimized to the System Tray (desktop widgets visible, Settings window closed unless `--open-settings`/`--settings` is passed).
+2. **Given** `custom-themia.exe` is already running (whether Settings was never opened, closed to tray, minimized, or behind other windows), **When** the user launches `custom-themia.exe` again from any `.exe`, shortcut, or icon without `--autostart`, **Then** the Windows single-instance Mutex detects the existing instance, grants foreground activation (`AllowSetForegroundWindow`), signals `Local\CustomThemiaOpenSettingsEvent`, and exits immediately while the running instance opens, restores, and focuses the Settings window without duplicating the app. If the second launch includes `--autostart`, it exits silently without opening Settings.
 3. **Given** normal desktop mode (`editMode = false`, `pinMode = "desktop"`), **When** the user switches to other Windows applications, **Then** widget windows remain cleanly behind application windows, never appear in the taskbar (`WS_EX_TOOLWINDOW`), and collapse/expand smoothly via the group header chevron button.
 4. **Given** a market quote loads via Yahoo Finance, CoinGecko, or Binance, **When** the card renders, **Then** it displays the percentage change badge, formatted price and currency, optional `GIEŁDA ZAMKNIĘTA` status pill, and an interactive hoverable SVG sparkline with white min/max dots and vertical start/end timestamps.
 
@@ -86,7 +86,8 @@ The user wants to add new customizable widgets (Clock, Weather with city geocodi
 **Acceptance Scenarios**:
 
 1. **Given** the user opens `+ Dodaj widżet` or edits a Market widget, **When** they type a stock alias/ticker (`NVDA`, `Anthropic`, `CDR.WA`), crypto (`SOL`), forex (`GBP/PLN`), or metal (`XAUT`, `XAGM`), **Then** `parseUserTickerInput` resolves the symbol, currency, decimals, and provider automatically, with live Yahoo symbol search available on demand.
-2. **Given** the user selects `Zakończ Custom Themia` from the System Tray or Settings, **When** shutdown executes, **Then** all desktop window subclasses are safely removed, all WebView windows close, the tray icon is removed via `remove_tray_by_id`, and the process exits cleanly.
+2. **Given** the user toggles Windows autostart in Settings → Ogólne, **When** enabled, **Then** `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\CustomThemia` is written as `"<exe>" --autostart` (clearing any stale `StartupApproved\Run` disable override) and `get_autostart` verifies both the `Run` value and `StartupApproved\Run` enabled state; existing release `Run` entries without `--autostart` are upgraded automatically on launch.
+3. **Given** the user selects `Zakończ Custom Themia` from the System Tray or Settings, **When** shutdown executes, **Then** all desktop window subclasses are safely removed, all WebView windows close, the tray icon is removed via `remove_tray_by_id`, and the process exits cleanly.
 
 ---
 
@@ -98,12 +99,14 @@ The user wants to add new customizable widgets (Clock, Weather with city geocodi
 - **Rapid color picker drags**: Serialized via `createConfigSaveQueue` so only the latest snapshot hits disk/IPC in order, preventing stale state flashes.
 - **Controlled numeric steppers**: Local string draft state allows clearing inputs completely and typing multi-digit numbers freely before committing on valid range / Enter / blur.
 - **Offline/slow provider**: CoinGecko uses a 5s timeout with automatic Yahoo Finance fallback (`SI=F` for `XAGM-USD`, `GC=F` for `XAUT-USD`).
+- **Relaunching `.exe` when Settings is closed or minimized**: Using `FindWindowW` alone fails once the Settings window is destroyed (closed to tray) or not created at cold startup. An auto-reset Win32 Named Event (`Local\CustomThemiaOpenSettingsEvent`) plus `AllowSetForegroundWindow(ASFW_ANY)` wakes the running instance reliably in all states (closed, minimized, or backgrounded) while `--autostart` launches never trigger Settings.
+- **Windows Startup Apps override**: Checking and clearing `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run\CustomThemia` ensures the autostart toggle reflects real Windows login behavior even if previously disabled in Task Manager.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: The application MUST run as a native Windows Tauri v2 desktop binary (`custom-themia.exe`) with single-instance Mutex protection and System Tray controls.
+- **FR-001**: The application MUST run as a native Windows Tauri v2 desktop binary (`custom-themia.exe`) that always starts minimized to the System Tray (desktop widgets visible, Settings closed unless `--open-settings`/`--settings` is passed), with single-instance Mutex protection (`Local\CustomThemiaSingleInstanceMutex`) and Win32 Named Event activation (`Local\CustomThemiaOpenSettingsEvent`) so launching any `.exe`/shortcut/icon opens, restores, and focuses Settings on the running instance (except `--autostart`, which exits silently).
 - **FR-002**: Desktop windows (`grp__*`, `wdg__*`, `vbar__*`) MUST use physical-pixel multi-monitor positioning, transparent frameless WebView2 chrome, `WS_EX_TOOLWINDOW`, and desktop Z-order anchoring (`HWND_BOTTOM` subclass removed cleanly on `WM_NCDESTROY`).
 - **FR-003**: All default widget cards (Clock, Weather, Market) MUST default to `360 × 210 px` with full 8-way independent resize (`N, S, E, W, NE, NW, SE, SW`) and corner double-click reset.
 - **FR-004**: Group resizing MUST NOT deform child widgets; columns MUST fit dynamically up to `group.columns` and wrap smoothly when narrowed.
@@ -112,7 +115,7 @@ The user wants to add new customizable widgets (Clock, Weather with city geocodi
 - **FR-007**: Entering Edit Mode MUST snapshot the pre-edit configuration and allow full one-click rollback (`revert_edit_session`).
 - **FR-008**: The app MUST provide dark-only presets plus persistent `Własny` (`customSnapshot`), global `accentColor` propagation across Settings and all desktop windows, Windows installed font enumeration, and a custom dark Color Picker dialog with a Win32 multi-monitor screen eyedropper (`pick_screen_color`) displaying a pipette cursor.
 - **FR-009**: Weather widgets MUST fetch live conditions and geocoding via Open-Meteo; Market widgets MUST fetch quotes, sparklines, and search results via Yahoo Finance with CoinGecko/Binance fallbacks.
-- **FR-010**: Configuration MUST persist to `%APPDATA%\custom-themia\config.json` (`version: 5`) with automatic migration from earlier versions plus JSON export/import and Windows autostart registry toggling (`HKCU\...\Run`).
+- **FR-010**: Configuration MUST persist to `%APPDATA%\custom-themia\config.json` (`version: 5`) with automatic migration from earlier versions plus JSON export/import and Windows autostart registry toggling (`HKCU\...\Run` with `"<exe>" --autostart` and `StartupApproved\Run` awareness).
 
 ### Non-Functional Requirements
 
@@ -122,6 +125,6 @@ The user wants to add new customizable widgets (Clock, Weather with city geocodi
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: 100% of unit test suites (19 Vitest frontend tests + 6 Rust `cargo test` tests) pass cleanly.
+- **SC-001**: 100% of unit test suites (19 Vitest frontend tests + 10 Rust `cargo test` tests) pass cleanly.
 - **SC-002**: Fallow reports `0` dead files, `0` unused exports/types/dependencies, `0` circular dependencies, and `< 1%` code duplication.
 - **SC-003**: Release binary `src-tauri/target/release/custom-themia.exe` launches standalone without a dev server and serves all embedded assets via Tauri `custom-protocol`.

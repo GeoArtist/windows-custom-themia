@@ -4,11 +4,12 @@ mod platform {
     use std::collections::BTreeSet;
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
+    use std::sync::atomic::{AtomicIsize, Ordering};
     use std::time::{Duration, Instant};
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::{
-        GetLastError, BOOL, COLORREF, ERROR_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT,
-        POINT, WPARAM,
+        CloseHandle, GetLastError, BOOL, COLORREF, ERROR_ALREADY_EXISTS, HANDLE, HINSTANCE, HWND,
+        LPARAM, LRESULT, POINT, WAIT_OBJECT_0, WPARAM,
     };
     use windows::Win32::Graphics::Gdi::{
         CreateBitmap, DeleteObject, EnumFontFamiliesExW, GetDC, GetPixel, GetStockObject,
@@ -17,25 +18,37 @@ mod platform {
     };
     use windows::Win32::System::Registry::{
         RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
-        HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_SZ,
+        HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_BINARY, REG_SZ, REG_VALUE_TYPE,
     };
-    use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::System::Threading::{
+        CreateEventW, CreateMutexW, SetEvent, WaitForSingleObject, INFINITE,
+    };
     use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateIconIndirect, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow,
-        DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW, GetSystemMetrics,
-        GetWindowLongPtrW, LoadCursorW, PostQuitMessage, RegisterClassW, SetCursor,
-        SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
-        ShowWindow, TranslateMessage, GWL_EXSTYLE, HCURSOR, HICON, HWND_BOTTOM, HWND_NOTOPMOST,
-        HWND_TOPMOST, ICONINFO, IDC_CROSS, LWA_ALPHA, MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
-        SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_RESTORE, SW_SHOW, WINDOWPOS, WM_KEYDOWN,
-        WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_NCDESTROY, WM_RBUTTONDOWN, WM_SETCURSOR,
-        WM_WINDOWPOSCHANGING, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
-        WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
+        AllowSetForegroundWindow, BringWindowToTop, CreateIconIndirect, CreateWindowExW,
+        DefWindowProcW, DestroyIcon, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW,
+        GetSystemMetrics, GetWindowLongPtrW, IsIconic, LoadCursorW, PostQuitMessage,
+        RegisterClassW, SetCursor, SetForegroundWindow, SetLayeredWindowAttributes,
+        SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, ASFW_ANY, GWL_EXSTYLE,
+        HCURSOR, HICON, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, ICONINFO, IDC_CROSS, LWA_ALPHA,
+        MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
+        SW_RESTORE, SW_SHOW, WINDOWPOS, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_NCDESTROY,
+        WM_RBUTTONDOWN, WM_SETCURSOR, WM_WINDOWPOSCHANGING, WNDCLASSW, WS_EX_APPWINDOW,
+        WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
+    };
+
+    use super::{
+        autostart_value_needs_flag, format_autostart_command, is_autostart_launch,
+        is_startup_approved_bytes_enabled,
     };
 
     const DESKTOP_SUBCLASS_ID: usize = 0x5448_454D;
+    const SINGLE_INSTANCE_MUTEX: &str = "Local\\CustomThemiaSingleInstanceMutex";
+    const OPEN_SETTINGS_EVENT: &str = "Local\\CustomThemiaOpenSettingsEvent";
+
+    static INSTANCE_MUTEX_HANDLE: AtomicIsize = AtomicIsize::new(0);
+    static OPEN_SETTINGS_EVENT_HANDLE: AtomicIsize = AtomicIsize::new(0);
 
     fn to_wide(s: &str) -> Vec<u16> {
         OsStr::new(s).encode_wide().chain(Some(0)).collect()
@@ -202,32 +215,79 @@ mod platform {
         set.into_iter().collect()
     }
 
+    pub fn focus_window(raw_hwnd: isize) {
+        unsafe {
+            let hwnd = HWND(raw_hwnd as *mut core::ffi::c_void);
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            } else {
+                let _ = ShowWindow(hwnd, SW_SHOW);
+            }
+            let _ = BringWindowToTop(hwnd);
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
+
     pub fn acquire_single_instance_lock() -> bool {
         unsafe {
-            let name = to_wide("Local\\CustomThemiaSingleInstanceMutex");
-            let handle = CreateMutexW(None, false, PCWSTR(name.as_ptr()));
-            if handle.is_err() {
+            let mutex_name = to_wide(SINGLE_INSTANCE_MUTEX);
+            let Ok(mutex_handle) = CreateMutexW(None, false, PCWSTR(mutex_name.as_ptr())) else {
                 return true;
-            }
+            };
+
             if GetLastError() == ERROR_ALREADY_EXISTS {
-                let title = to_wide("Custom Themia — Ustawienia");
-                if let Ok(hwnd) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) {
-                    if !hwnd.0.is_null() {
-                        let _ = ShowWindow(hwnd, SW_RESTORE);
-                        let _ = SetForegroundWindow(hwnd);
+                let _ = CloseHandle(mutex_handle);
+                if !is_autostart_launch() {
+                    let _ = AllowSetForegroundWindow(ASFW_ANY);
+                    let event_name = to_wide(OPEN_SETTINGS_EVENT);
+                    if let Ok(event_handle) =
+                        CreateEventW(None, false, false, PCWSTR(event_name.as_ptr()))
+                    {
+                        let _ = SetEvent(event_handle);
+                        let _ = CloseHandle(event_handle);
                     }
                 }
                 return false;
             }
-            let _ = handle;
+
+            INSTANCE_MUTEX_HANDLE.store(mutex_handle.0 as isize, Ordering::SeqCst);
+
+            let event_name = to_wide(OPEN_SETTINGS_EVENT);
+            if let Ok(event_handle) = CreateEventW(None, false, false, PCWSTR(event_name.as_ptr()))
+            {
+                OPEN_SETTINGS_EVENT_HANDLE.store(event_handle.0 as isize, Ordering::SeqCst);
+            }
             true
         }
     }
 
+    pub fn start_single_instance_listener<F>(on_activate: F)
+    where
+        F: Fn() + Send + 'static,
+    {
+        let raw_event = OPEN_SETTINGS_EVENT_HANDLE.load(Ordering::SeqCst);
+        if raw_event == 0 {
+            return;
+        }
+        let _ = std::thread::Builder::new()
+            .name("single-instance-listener".to_string())
+            .spawn(move || loop {
+                let event_handle = HANDLE(raw_event as *mut core::ffi::c_void);
+                let wait_res = unsafe { WaitForSingleObject(event_handle, INFINITE) };
+                if wait_res == WAIT_OBJECT_0 {
+                    on_activate();
+                } else {
+                    break;
+                }
+            });
+    }
+
     const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+    const STARTUP_APPROVED_RUN_KEY: &str =
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     const APP_VALUE: &str = "CustomThemia";
 
-    pub fn get_autostart() -> bool {
+    fn read_run_value() -> Option<String> {
         unsafe {
             let subkey = to_wide(RUN_KEY);
             let val_name = to_wide(APP_VALUE);
@@ -239,22 +299,139 @@ mod platform {
                 KEY_READ,
                 &mut hkey,
             )
-            .is_ok()
+            .is_err()
             {
-                let mut size: u32 = 0;
-                let exists = RegQueryValueExW(
+                return None;
+            }
+
+            let mut size: u32 = 0;
+            let mut reg_type = REG_VALUE_TYPE::default();
+            let query_ok = RegQueryValueExW(
+                hkey,
+                PCWSTR(val_name.as_ptr()),
+                None,
+                Some(&mut reg_type),
+                None,
+                Some(&mut size),
+            )
+            .is_ok();
+
+            let result = if query_ok && size >= 2 {
+                let mut buf = vec![0u8; size as usize];
+                if RegQueryValueExW(
                     hkey,
                     PCWSTR(val_name.as_ptr()),
                     None,
-                    None,
-                    None,
+                    Some(&mut reg_type),
+                    Some(buf.as_mut_ptr()),
                     Some(&mut size),
                 )
-                .is_ok();
-                let _ = RegCloseKey(hkey);
-                return exists;
+                .is_ok()
+                {
+                    let wide: Vec<u16> = buf[..size as usize]
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|&c| u16::from_le_bytes(c))
+                        .take_while(|&u| u != 0)
+                        .collect();
+                    Some(String::from_utf16_lossy(&wide))
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            let _ = RegCloseKey(hkey);
+            result
+        }
+    }
+
+    fn is_startup_approved_enabled() -> bool {
+        unsafe {
+            let subkey = to_wide(STARTUP_APPROVED_RUN_KEY);
+            let val_name = to_wide(APP_VALUE);
+            let mut hkey = HKEY::default();
+            if RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey.as_ptr()),
+                0,
+                KEY_READ,
+                &mut hkey,
+            )
+            .is_err()
+            {
+                return true;
             }
-            false
+
+            let mut size: u32 = 0;
+            let mut reg_type = REG_VALUE_TYPE::default();
+            let enabled = if RegQueryValueExW(
+                hkey,
+                PCWSTR(val_name.as_ptr()),
+                None,
+                Some(&mut reg_type),
+                None,
+                Some(&mut size),
+            )
+            .is_ok()
+                && reg_type == REG_BINARY
+                && size > 0
+            {
+                let mut buf = vec![0u8; size as usize];
+                if RegQueryValueExW(
+                    hkey,
+                    PCWSTR(val_name.as_ptr()),
+                    None,
+                    Some(&mut reg_type),
+                    Some(buf.as_mut_ptr()),
+                    Some(&mut size),
+                )
+                .is_ok()
+                {
+                    is_startup_approved_bytes_enabled(&buf[..size as usize])
+                } else {
+                    true
+                }
+            } else {
+                true
+            };
+
+            let _ = RegCloseKey(hkey);
+            enabled
+        }
+    }
+
+    fn clear_startup_approved_override() {
+        unsafe {
+            let subkey = to_wide(STARTUP_APPROVED_RUN_KEY);
+            let val_name = to_wide(APP_VALUE);
+            let mut hkey = HKEY::default();
+            if RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey.as_ptr()),
+                0,
+                KEY_SET_VALUE,
+                &mut hkey,
+            )
+            .is_ok()
+            {
+                let _ = RegDeleteValueW(hkey, PCWSTR(val_name.as_ptr()));
+                let _ = RegCloseKey(hkey);
+            }
+        }
+    }
+
+    pub fn get_autostart() -> bool {
+        read_run_value().is_some() && is_startup_approved_enabled()
+    }
+
+    pub fn ensure_autostart_args() {
+        if let (Some(existing), Ok(exe)) = (read_run_value(), std::env::current_exe()) {
+            if autostart_value_needs_flag(&existing, &exe.to_string_lossy()) {
+                let _ = set_autostart(true);
+            }
         }
     }
 
@@ -276,15 +453,20 @@ mod platform {
             let res = if enabled {
                 let exe = std::env::current_exe()
                     .map_err(|e| format!("Nie można ustalić ścieżki exe: {e}"))?;
-                let quoted = format!("\"{}\"", exe.to_string_lossy());
-                let wide = to_wide(&quoted);
+                let cmd = format_autostart_command(&exe.to_string_lossy());
+                let wide = to_wide(&cmd);
                 let bytes = std::slice::from_raw_parts(
                     wide.as_ptr() as *const u8,
                     wide.len() * std::mem::size_of::<u16>(),
                 );
-                RegSetValueExW(hkey, PCWSTR(val_name.as_ptr()), 0, REG_SZ, Some(bytes))
-                    .ok()
-                    .map_err(|e| format!("Błąd zapisu autostartu: {e}"))
+                let set_res =
+                    RegSetValueExW(hkey, PCWSTR(val_name.as_ptr()), 0, REG_SZ, Some(bytes))
+                        .ok()
+                        .map_err(|e| format!("Błąd zapisu autostartu: {e}"));
+                if set_res.is_ok() {
+                    clear_startup_approved_override();
+                }
+                set_res
             } else {
                 let _ = RegDeleteValueW(hkey, PCWSTR(val_name.as_ptr()));
                 Ok(())
@@ -604,6 +786,12 @@ mod platform {
     pub fn acquire_single_instance_lock() -> bool {
         true
     }
+    pub fn start_single_instance_listener<F>(_on_activate: F)
+    where
+        F: Fn() + Send + 'static,
+    {
+    }
+    pub fn focus_window(_raw_hwnd: isize) {}
     pub fn cleanup_widget_window(_raw_hwnd: isize) {}
     pub fn apply_widget_window_mode(_raw_hwnd: isize, _pin_mode: &str, _edit_mode: bool) {}
     pub fn list_installed_fonts() -> Vec<String> {
@@ -617,6 +805,7 @@ mod platform {
     pub fn get_autostart() -> bool {
         false
     }
+    pub fn ensure_autostart_args() {}
     pub fn set_autostart(_enabled: bool) -> Result<(), String> {
         Ok(())
     }
@@ -637,7 +826,107 @@ mod platform {
     }
 }
 
+fn has_arg_flag<I, S>(args: I, flags: &[&str]) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    args.into_iter().skip(1).any(|arg| {
+        flags
+            .iter()
+            .any(|flag| arg.as_ref().eq_ignore_ascii_case(flag))
+    })
+}
+
+pub fn is_autostart_launch() -> bool {
+    has_arg_flag(std::env::args(), &["--autostart"])
+}
+
+pub fn should_open_settings_on_launch() -> bool {
+    has_arg_flag(std::env::args(), &["--open-settings", "--settings"])
+}
+
+pub(crate) fn format_autostart_command(exe_path: &str) -> String {
+    format!("\"{exe_path}\" --autostart")
+}
+
+pub(crate) fn is_startup_approved_bytes_enabled(bytes: &[u8]) -> bool {
+    bytes.first().map(|b| (b & 0x01) == 0).unwrap_or(true)
+}
+
+pub(crate) fn autostart_value_needs_flag(existing_value: &str, current_exe: &str) -> bool {
+    let trimmed = existing_value.trim();
+    if trimmed.to_ascii_lowercase().contains("--autostart") {
+        return false;
+    }
+    let normalized = trimmed.trim_matches('"');
+    normalized.eq_ignore_ascii_case(current_exe)
+}
+
 pub use platform::{
-    acquire_single_instance_lock, apply_widget_window_mode, cleanup_widget_window, get_autostart,
-    is_left_mouse_down, list_installed_fonts, run_screen_eyedropper, set_autostart,
+    acquire_single_instance_lock, apply_widget_window_mode, cleanup_widget_window,
+    ensure_autostart_args, focus_window, get_autostart, is_left_mouse_down, list_installed_fonts,
+    run_screen_eyedropper, set_autostart, start_single_instance_listener,
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_flag_helpers_parse_launch_flags_case_insensitively() {
+        assert!(has_arg_flag(
+            ["custom-themia.exe", "--autostart"],
+            &["--autostart"]
+        ));
+        assert!(has_arg_flag(
+            ["custom-themia.exe", "--AUTOSTART"],
+            &["--autostart"]
+        ));
+        assert!(!has_arg_flag(["custom-themia.exe"], &["--autostart"]));
+        assert!(has_arg_flag(
+            ["custom-themia.exe", "--open-settings"],
+            &["--open-settings", "--settings"]
+        ));
+        assert!(has_arg_flag(
+            ["custom-themia.exe", "--settings"],
+            &["--open-settings", "--settings"]
+        ));
+        assert!(!has_arg_flag(
+            ["custom-themia.exe"],
+            &["--open-settings", "--settings"]
+        ));
+    }
+
+    #[test]
+    fn format_autostart_command_quotes_exe_and_appends_flag() {
+        assert_eq!(
+            format_autostart_command(r"D:\Apps\Custom Themia\custom-themia.exe"),
+            r#""D:\Apps\Custom Themia\custom-themia.exe" --autostart"#
+        );
+    }
+
+    #[test]
+    fn startup_approved_bytes_detect_enabled_and_disabled() {
+        assert!(is_startup_approved_bytes_enabled(&[]));
+        assert!(is_startup_approved_bytes_enabled(&[2, 0, 0, 0]));
+        assert!(is_startup_approved_bytes_enabled(&[6, 0, 0, 0]));
+        assert!(!is_startup_approved_bytes_enabled(&[3, 0, 0, 0]));
+        assert!(!is_startup_approved_bytes_enabled(&[1, 0, 0, 0]));
+    }
+
+    #[test]
+    fn autostart_value_needs_flag_matches_only_current_exe_without_flag() {
+        let exe = r"D:\Data\Python\Repos\windows-custom-themia\src-tauri\target\release\custom-themia.exe";
+        assert!(autostart_value_needs_flag(&format!("\"{exe}\""), exe));
+        assert!(autostart_value_needs_flag(exe, exe));
+        assert!(!autostart_value_needs_flag(
+            &format!("\"{exe}\" --autostart"),
+            exe
+        ));
+        assert!(!autostart_value_needs_flag(
+            r#""C:\Other\custom-themia.exe""#,
+            exe
+        ));
+    }
+}
