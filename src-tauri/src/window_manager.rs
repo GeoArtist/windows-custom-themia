@@ -1,9 +1,47 @@
-use crate::config::{AppConfig, DisplayConfig, MonitorInfo};
+use crate::config::{self, AppConfig, DisplayConfig, MonitorInfo};
+use crate::state::AppState;
 use crate::win_desktop;
 use std::collections::HashSet;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
 };
+
+/// Monitor ID built from its hardware path (falls back to the GDI name), because the
+/// order in which Windows lists monitors can change between restarts.
+fn stable_monitor_id(device_path: Option<&str>, gdi_name: &str) -> String {
+    let hardware = device_path.and_then(|path| {
+        let mut parts = path.split('#').skip(1);
+        Some(format!("{}_{}", parts.next()?, parts.next()?))
+    });
+    let source = hardware.unwrap_or_else(|| gdi_name.trim_start_matches(r"\\.\").to_string());
+    format!("display-{}", sanitize_label_part(&source))
+}
+
+/// Start of a span moved so that it fits the available range; a span longer than
+/// the range is aligned to its start, so the header stays reachable.
+fn fit_axis(start: i32, length: u32, area_start: i32, area_length: u32) -> i32 {
+    let last_start = area_start + area_length as i32 - length as i32;
+    start.min(last_start).max(area_start)
+}
+
+fn fit_to_work_area(monitor: &MonitorInfo, x: i32, y: i32, width: u32, height: u32) -> (i32, i32) {
+    (
+        fit_axis(x, width, monitor.work_x, monitor.work_width),
+        fit_axis(y, height, monitor.work_y, monitor.work_height),
+    )
+}
+
+pub fn keep_window_on_monitor(window: &tauri::WebviewWindow, monitor: &MonitorInfo) {
+    let (Ok(pos), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return;
+    };
+    let (x, y) = fit_to_work_area(monitor, pos.x, pos.y, size.width, size.height);
+    if (x, y) != (pos.x, pos.y) {
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
 
 pub fn list_monitors(app: &AppHandle) -> Vec<MonitorInfo> {
     let primary = app.primary_monitor().ok().flatten();
@@ -35,8 +73,11 @@ pub fn list_monitors(app: &AppHandle) -> Vec<MonitorInfo> {
                 format!("Ekran {}", index + 1)
             };
 
+            let work = m.work_area();
+            let device_path = win_desktop::monitor_device_path(&raw_name);
+
             MonitorInfo {
-                id: format!("monitor-{index}"),
+                id: stable_monitor_id(device_path.as_deref(), &raw_name),
                 index,
                 name: raw_name,
                 label,
@@ -44,6 +85,10 @@ pub fn list_monitors(app: &AppHandle) -> Vec<MonitorInfo> {
                 y: pos.y,
                 width: size.width,
                 height: size.height,
+                work_x: work.position.x,
+                work_y: work.position.y,
+                work_width: work.size.width,
+                work_height: work.size.height,
                 scale_factor: scale,
                 is_primary,
             }
@@ -53,7 +98,19 @@ pub fn list_monitors(app: &AppHandle) -> Vec<MonitorInfo> {
 
 pub fn ensure_displays_in_config(app: &AppHandle, cfg: &mut AppConfig) -> Vec<MonitorInfo> {
     let monitors = list_monitors(app);
-    for m in &monitors {
+    merge_displays(&monitors, cfg);
+    monitors
+}
+
+/// Adds missing monitors to the config. Settings saved under the former
+/// index-based key (`monitor-N`) are moved to the stable ID.
+fn merge_displays(monitors: &[MonitorInfo], cfg: &mut AppConfig) {
+    for m in monitors {
+        if !cfg.displays.contains_key(&m.id) {
+            if let Some(legacy) = cfg.displays.remove(&format!("monitor-{}", m.index)) {
+                cfg.displays.insert(m.id.clone(), legacy);
+            }
+        }
         cfg.displays
             .entry(m.id.clone())
             .or_insert_with(|| DisplayConfig {
@@ -66,7 +123,6 @@ pub fn ensure_displays_in_config(app: &AppHandle, cfg: &mut AppConfig) -> Vec<Mo
                 view_bar_show_labels: true,
             });
     }
-    monitors
 }
 
 fn sanitize_label_part(input: &str) -> String {
@@ -207,10 +263,22 @@ pub fn sync_windows(app: &AppHandle, cfg: &AppConfig) {
 
                 let target_w_logical = (group.width * scale).max(160.0);
                 let phys_w = (target_w_logical * sf).round().max(160.0) as u32;
-                let phys_x = monitor.x + (group.x * sf).round() as i32;
-                let phys_y = monitor.y + (group.y * sf).round() as i32;
+                let init_h_logical = if group.collapsed { 44.0 } else { 420.0 * scale };
+                let init_phys_h = (init_h_logical * sf).round().max(40.0) as u32;
+                let existing_window = app.get_webview_window(&label);
+                let phys_h = existing_window
+                    .as_ref()
+                    .and_then(|w| w.outer_size().ok())
+                    .map_or(init_phys_h, |size| size.height);
+                let (phys_x, phys_y) = fit_to_work_area(
+                    monitor,
+                    monitor.x + (group.x * sf).round() as i32,
+                    monitor.y + (group.y * sf).round() as i32,
+                    phys_w,
+                    phys_h,
+                );
 
-                if let Some(existing) = app.get_webview_window(&label) {
+                if let Some(existing) = existing_window {
                     let _ = existing.show();
                     if let Ok(outer) = existing.outer_size() {
                         if (outer.width as i32 - phys_w as i32).abs() > 2 {
@@ -229,8 +297,6 @@ pub fn sync_windows(app: &AppHandle, cfg: &AppConfig) {
                         "index.html?window=group&monitorId={}&viewId={}&groupId={}",
                         monitor.id, view.id, group.id
                     );
-                    let init_h_logical = if group.collapsed { 44.0 } else { 420.0 * scale };
-                    let init_phys_h = (init_h_logical * sf).round().max(40.0) as u32;
                     let builder =
                         WebviewWindowBuilder::new(app, &label, WebviewUrl::App(url.into()))
                             .title(&group.title)
@@ -259,10 +325,21 @@ pub fn sync_windows(app: &AppHandle, cfg: &AppConfig) {
                 let init_h_logical = (sw.height.unwrap_or(204.0) * scale).max(80.0);
                 let phys_w = (target_w_logical * sf).round().max(160.0) as u32;
                 let init_phys_h = (init_h_logical * sf).round().max(80.0) as u32;
-                let phys_x = monitor.x + (sw.x * sf).round() as i32;
-                let phys_y = monitor.y + (sw.y * sf).round() as i32;
+                let existing_window = app.get_webview_window(&label);
+                let phys_h = existing_window
+                    .as_ref()
+                    .filter(|_| sw.height.is_none())
+                    .and_then(|w| w.outer_size().ok())
+                    .map_or(init_phys_h, |size| size.height);
+                let (phys_x, phys_y) = fit_to_work_area(
+                    monitor,
+                    monitor.x + (sw.x * sf).round() as i32,
+                    monitor.y + (sw.y * sf).round() as i32,
+                    phys_w,
+                    phys_h,
+                );
 
-                if let Some(existing) = app.get_webview_window(&label) {
+                if let Some(existing) = existing_window {
                     let _ = existing.show();
                     if let Ok(outer) = existing.outer_size() {
                         let target_h = sw
@@ -391,6 +468,114 @@ pub fn sync_windows(app: &AppHandle, cfg: &AppConfig) {
     let _ = app.emit("config-updated", cfg);
 }
 
+const DISPLAY_POLL_INTERVAL: Duration = Duration::from_secs(2);
+
+type MonitorLayout = Vec<(String, [i32; 4], [i32; 4], u64)>;
+
+fn monitor_layout(monitors: &[MonitorInfo]) -> MonitorLayout {
+    monitors
+        .iter()
+        .map(|m| {
+            (
+                m.id.clone(),
+                [m.x, m.y, m.width as i32, m.height as i32],
+                [
+                    m.work_x,
+                    m.work_y,
+                    m.work_width as i32,
+                    m.work_height as i32,
+                ],
+                m.scale_factor.to_bits(),
+            )
+        })
+        .collect()
+}
+
+/// Re-places all windows after monitors are connected, disconnected or rearranged,
+/// which also happens shortly after Windows starts. A new layout has to be seen
+/// twice in a row, so intermediate states are skipped.
+pub fn start_display_watcher(app: AppHandle, placed_on: &[MonitorInfo]) {
+    let mut applied = monitor_layout(placed_on);
+    std::thread::spawn(move || {
+        let mut previous = applied.clone();
+        loop {
+            std::thread::sleep(DISPLAY_POLL_INTERVAL);
+            let state = app.state::<AppState>();
+            if state.allow_exit.load(Ordering::SeqCst) {
+                return;
+            }
+            let monitors = list_monitors(&app);
+            let current = monitor_layout(&monitors);
+            let is_stable = current == previous;
+            previous = current.clone();
+            if monitors.is_empty() || !is_stable || current == applied {
+                continue;
+            }
+            applied = current;
+
+            let snapshot = {
+                let mut cfg = state.config.lock().unwrap();
+                merge_displays(&monitors, &mut cfg);
+                cfg.clone()
+            };
+            let _ = config::save_config(&snapshot);
+            sync_windows(&app, &snapshot);
+            if let Some(settings) = app.get_webview_window("settings") {
+                rescue_settings_window(&settings, &monitors);
+            }
+        }
+    });
+}
+
+/// True when enough of the title bar is inside a work area to grab it with the mouse.
+fn is_title_bar_reachable(monitors: &[MonitorInfo], x: i32, y: i32, width: u32) -> bool {
+    const MIN_VISIBLE_WIDTH: i32 = 160;
+    const MIN_VISIBLE_HEIGHT: i32 = 32;
+    monitors.iter().any(|m| {
+        let visible_width =
+            (x + width as i32).min(m.work_x + m.work_width as i32) - x.max(m.work_x);
+        visible_width >= MIN_VISIBLE_WIDTH
+            && y >= m.work_y
+            && y + MIN_VISIBLE_HEIGHT <= m.work_y + m.work_height as i32
+    })
+}
+
+/// Brings the settings window back when its title bar is off-screen.
+fn rescue_settings_window(window: &tauri::WebviewWindow, monitors: &[MonitorInfo]) {
+    if window.is_maximized().unwrap_or(false) || window.is_minimized().unwrap_or(false) {
+        return;
+    }
+    let (Ok(pos), Ok(outer), Ok(inner)) = (
+        window.outer_position(),
+        window.outer_size(),
+        window.inner_size(),
+    ) else {
+        return;
+    };
+    if is_title_bar_reachable(monitors, pos.x, pos.y, outer.width) {
+        return;
+    }
+    let Some(target) = monitors
+        .iter()
+        .find(|m| m.is_primary)
+        .or_else(|| monitors.first())
+    else {
+        return;
+    };
+    let width = outer.width.min(target.work_width);
+    let height = outer.height.min(target.work_height);
+    let _ = window.set_position(PhysicalPosition::new(
+        target.work_x + (target.work_width - width) as i32 / 2,
+        target.work_y + (target.work_height - height) as i32 / 2,
+    ));
+    if (width, height) != (outer.width, outer.height) {
+        let _ = window.set_size(PhysicalSize::new(
+            width.saturating_sub(outer.width - inner.width),
+            height.saturating_sub(outer.height - inner.height),
+        ));
+    }
+}
+
 #[cfg(windows)]
 fn focus_window_foreground(window: &tauri::WebviewWindow) {
     if let Ok(hwnd) = window.hwnd() {
@@ -405,6 +590,7 @@ pub fn open_settings_window(app: &AppHandle, section: Option<String>) {
     if let Some(win) = app.get_webview_window("settings") {
         let _ = win.unminimize();
         let _ = win.show();
+        rescue_settings_window(&win, &list_monitors(app));
         let _ = win.set_focus();
         focus_window_foreground(&win);
         if let Some(sec) = section {
@@ -423,6 +609,7 @@ pub fn open_settings_window(app: &AppHandle, section: Option<String>) {
         .inner_size(1080.0, 760.0)
         .min_inner_size(860.0, 580.0)
         .center()
+        .prevent_overflow()
         .decorations(true)
         .transparent(false)
         .focused(true)
@@ -437,6 +624,76 @@ pub fn open_settings_window(app: &AppHandle, section: Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn monitor(index: usize, x: i32, y: i32, width: u32, height: u32) -> MonitorInfo {
+        MonitorInfo {
+            id: format!("display-{width}x{height}"),
+            index,
+            name: String::new(),
+            label: String::new(),
+            x,
+            y,
+            width,
+            height,
+            work_x: x,
+            work_y: y,
+            work_width: width,
+            work_height: height - 40,
+            scale_factor: 1.0,
+            is_primary: x == 0 && y == 0,
+        }
+    }
+
+    #[test]
+    fn monitor_id_uses_hardware_path_and_falls_back_to_gdi_name() {
+        let path = r"\\?\DISPLAY#ABC123#5&189c&0&UID45315#{e6f07b5f}";
+        assert_eq!(
+            stable_monitor_id(Some(path), r"\\.\DISPLAY1"),
+            "display-ABC123_5_189c_0_UID45315"
+        );
+        assert_eq!(stable_monitor_id(None, r"\\.\DISPLAY1"), "display-DISPLAY1");
+    }
+
+    #[test]
+    fn display_settings_follow_the_monitor_when_order_changes() {
+        let mut cfg = AppConfig::default();
+        let enabled = cfg.displays.remove("monitor-0").unwrap();
+        let disabled = DisplayConfig {
+            enabled: false,
+            ..enabled.clone()
+        };
+        cfg.displays.insert("monitor-0".to_string(), disabled);
+        cfg.displays.insert("monitor-1".to_string(), enabled);
+
+        merge_displays(
+            &[monitor(0, 0, 1440, 2560, 720), monitor(1, 0, 0, 5120, 1440)],
+            &mut cfg,
+        );
+        merge_displays(
+            &[monitor(0, 0, 0, 5120, 1440), monitor(1, 0, 1440, 2560, 720)],
+            &mut cfg,
+        );
+
+        assert_eq!(cfg.displays.len(), 2);
+        assert!(cfg.displays["display-5120x1440"].enabled);
+        assert!(!cfg.displays["display-2560x720"].enabled);
+    }
+
+    #[test]
+    fn windows_are_moved_into_the_work_area() {
+        let small = monitor(0, 0, 1440, 2560, 720);
+        assert_eq!(fit_to_work_area(&small, 100, 1500, 746, 300), (100, 1500));
+        assert_eq!(fit_to_work_area(&small, 3565, 1517, 746, 947), (1814, 1440));
+        assert_eq!(fit_to_work_area(&small, -50, 1384, 746, 300), (0, 1440));
+    }
+
+    #[test]
+    fn title_bar_above_the_work_area_is_not_reachable() {
+        let monitors = [monitor(0, 0, 0, 2560, 720)];
+        assert!(!is_title_bar_reachable(&monitors, 740, -55, 1096));
+        assert!(!is_title_bar_reachable(&monitors, 2500, 100, 1096));
+        assert!(is_title_bar_reachable(&monitors, -8, 0, 1096));
+    }
 
     #[test]
     fn window_labels_sanitize_special_chars() {

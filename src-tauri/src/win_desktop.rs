@@ -12,9 +12,9 @@ mod platform {
         LPARAM, LRESULT, POINT, WAIT_OBJECT_0, WPARAM,
     };
     use windows::Win32::Graphics::Gdi::{
-        CreateBitmap, DeleteObject, EnumFontFamiliesExW, GetDC, GetPixel, GetStockObject,
-        ReleaseDC, BLACK_BRUSH, DEFAULT_CHARSET, ENUMLOGFONTEXW, HBITMAP, HBRUSH, LOGFONTW,
-        TEXTMETRICW,
+        CreateBitmap, DeleteObject, EnumDisplayDevicesW, EnumFontFamiliesExW, GetDC, GetPixel,
+        GetStockObject, ReleaseDC, BLACK_BRUSH, DEFAULT_CHARSET, DISPLAY_DEVICEW, ENUMLOGFONTEXW,
+        HBITMAP, HBRUSH, LOGFONTW, TEXTMETRICW,
     };
     use windows::Win32::System::Registry::{
         RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
@@ -29,13 +29,14 @@ mod platform {
         DefWindowProcW, DestroyIcon, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW,
         GetSystemMetrics, GetWindowLongPtrW, IsIconic, LoadCursorW, PostQuitMessage,
         RegisterClassW, SetCursor, SetForegroundWindow, SetLayeredWindowAttributes,
-        SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, ASFW_ANY, GWL_EXSTYLE,
-        HCURSOR, HICON, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, ICONINFO, IDC_CROSS, LWA_ALPHA,
-        MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
-        SW_RESTORE, SW_SHOW, WINDOWPOS, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_NCDESTROY,
-        WM_RBUTTONDOWN, WM_SETCURSOR, WM_WINDOWPOSCHANGING, WNDCLASSW, WS_EX_APPWINDOW,
-        WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
+        SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, ASFW_ANY,
+        EDD_GET_DEVICE_INTERFACE_NAME, GWL_EXSTYLE, HCURSOR, HICON, HWND_BOTTOM, HWND_NOTOPMOST,
+        HWND_TOPMOST, ICONINFO, IDC_CROSS, LWA_ALPHA, MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+        SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_RESTORE, SW_SHOW, WINDOWPOS, WM_KEYDOWN,
+        WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_NCDESTROY, WM_RBUTTONDOWN, WM_SETCURSOR,
+        WM_WINDOWPOSCHANGING, WNDCLASSW, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
     };
 
     use super::{
@@ -189,6 +190,32 @@ mod platform {
             }
         }
         1
+    }
+
+    /// Hardware path of the monitor behind a GDI device name such as `\\.\DISPLAY1`.
+    /// Unlike the enumeration order, it stays the same across restarts.
+    pub fn monitor_device_path(gdi_name: &str) -> Option<String> {
+        let name = to_wide(gdi_name);
+        let mut device = DISPLAY_DEVICEW {
+            cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32,
+            ..Default::default()
+        };
+        let found = unsafe {
+            EnumDisplayDevicesW(
+                PCWSTR(name.as_ptr()),
+                0,
+                &mut device,
+                EDD_GET_DEVICE_INTERFACE_NAME,
+            )
+        };
+        if !found.as_bool() {
+            return None;
+        }
+        let raw = &device.DeviceID;
+        let len = raw.iter().position(|&c| c == 0).unwrap_or(raw.len());
+        String::from_utf16(&raw[..len])
+            .ok()
+            .filter(|p| !p.is_empty())
     }
 
     pub fn list_installed_fonts() -> Vec<String> {
@@ -792,6 +819,9 @@ mod platform {
     {
     }
     pub fn focus_window(_raw_hwnd: isize) {}
+    pub fn monitor_device_path(_gdi_name: &str) -> Option<String> {
+        None
+    }
     pub fn cleanup_widget_window(_raw_hwnd: isize) {}
     pub fn apply_widget_window_mode(_raw_hwnd: isize, _pin_mode: &str, _edit_mode: bool) {}
     pub fn list_installed_fonts() -> Vec<String> {
@@ -866,7 +896,7 @@ pub(crate) fn autostart_value_needs_flag(existing_value: &str, current_exe: &str
 pub use platform::{
     acquire_single_instance_lock, apply_widget_window_mode, cleanup_widget_window,
     ensure_autostart_args, focus_window, get_autostart, is_left_mouse_down, list_installed_fonts,
-    run_screen_eyedropper, set_autostart, start_single_instance_listener,
+    monitor_device_path, run_screen_eyedropper, set_autostart, start_single_instance_listener,
 };
 
 #[cfg(test)]

@@ -263,6 +263,10 @@ pub struct MonitorInfo {
     pub y: i32,
     pub width: u32,
     pub height: u32,
+    pub work_x: i32,
+    pub work_y: i32,
+    pub work_width: u32,
+    pub work_height: u32,
     pub scale_factor: f64,
     pub is_primary: bool,
 }

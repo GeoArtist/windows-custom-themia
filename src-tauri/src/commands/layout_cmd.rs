@@ -3,6 +3,12 @@ use crate::state::{emit_drop_hover_if_changed, find_group_at_phys_point, AppStat
 use crate::{win_desktop, window_manager};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
 
+/// Outside edit mode only Windows or the app itself moves widget windows (for example
+/// when a monitor disconnects), so such moves must not overwrite the saved layout.
+fn is_edit_mode(state: &AppState) -> bool {
+    state.config.lock().unwrap().general.edit_mode
+}
+
 fn monitor_scale(app: &AppHandle, monitor_id: &str) -> f64 {
     window_manager::list_monitors(app)
         .into_iter()
@@ -21,10 +27,15 @@ fn set_window_physical_size(
     h_bounds: (f64, f64),
 ) {
     if let Some(win) = app.get_webview_window(label) {
-        let sf = monitor_scale(app, monitor_id);
+        let monitors = window_manager::list_monitors(app);
+        let monitor = monitors.iter().find(|m| m.id == monitor_id);
+        let sf = monitor.map_or(1.0, |m| m.scale_factor);
         let safe_w = (width.clamp(w_bounds.0, w_bounds.1) * sf).round() as u32;
         let safe_h = (height.clamp(h_bounds.0, h_bounds.1) * sf).round() as u32;
         let _ = win.set_size(PhysicalSize::new(safe_w, safe_h));
+        if let Some(monitor) = monitor.filter(|_| !is_edit_mode(&app.state::<AppState>())) {
+            window_manager::keep_window_on_monitor(&win, monitor);
+        }
     }
 }
 
@@ -64,6 +75,9 @@ pub fn save_group_position(
     view_id: String,
     group_id: String,
 ) -> Result<(), String> {
+    if !is_edit_mode(&state) {
+        return Ok(());
+    }
     let label = window_manager::group_window_label(&monitor_id, &view_id, &group_id);
     let Some(win) = app.get_webview_window(&label) else {
         return Ok(());
@@ -411,6 +425,9 @@ pub async fn save_standalone_position(
     }
 
     emit_drop_hover_if_changed(&app, &state, None);
+    if !is_edit_mode(&state) {
+        return Ok(true);
+    }
 
     let label = window_manager::standalone_window_label(&monitor_id, &view_id, &widget_id);
     let Some(win) = app.get_webview_window(&label) else {

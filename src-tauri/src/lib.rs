@@ -42,15 +42,16 @@ pub fn run() {
             });
 
             let state = app.state::<AppState>();
-            let snapshot = {
+            let (snapshot, monitors) = {
                 let mut cfg = state.config.lock().unwrap();
                 cfg.general.autostart = win_desktop::get_autostart();
-                window_manager::ensure_displays_in_config(app.handle(), &mut cfg);
+                let monitors = window_manager::ensure_displays_in_config(app.handle(), &mut cfg);
                 let _ = config::save_config(&cfg);
-                cfg.clone()
+                (cfg.clone(), monitors)
             };
 
             window_manager::sync_windows(app.handle(), &snapshot);
+            window_manager::start_display_watcher(app.handle().clone(), &monitors);
             if win_desktop::should_open_settings_on_launch() {
                 window_manager::open_settings_window(app.handle(), None);
             }

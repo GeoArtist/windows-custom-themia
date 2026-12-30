@@ -8,7 +8,7 @@ Persisted as pretty-printed JSON at `%APPDATA%\custom-themia\config.json` and mi
 - `version: u32` — Current schema version `5` (automatic migrations from `< 4` and `< 5` in `config::migrate_config`).
 - `general: GeneralConfig` — `language`, `autostart`, `defaultViewId`, `pinMode` (`"desktop" | "normal" | "always-on-top"`), `editMode`, `widgetsVisible`, `reduceEffects`.
 - `style: StyleConfig` — Dark preset ID (`"terminal" | "default" | "midnight" | "glass" | "amber" | "custom"`), `accentColor`, `uiScale`, `fontFamily`, `fontSizePercent`, `cardBgColor`, `cardBgOpacity`, `headerBgColor`, `headerBgOpacity`, `headerTextColor`, `borderStyle`, `borderWidth`, `borderColor`, `borderOpacity`, `borderRadius`, `widgetGap`, `positiveColor`, `negativeColor`, `textColor`, `mutedTextColor`, optional `customSnapshot: StyleSnapshot`.
-- `displays: Record<string, DisplayConfig>` — Keyed by monitor ID (`"monitor-0"`, `"monitor-1"`, ...): `enabled`, `viewId`, `widgetScale` (`50–200`), `showViewBar`, `viewBarPosition`, `viewBarSize` (`"M" | "L" | "XL"`), `viewBarShowLabels`.
+- `displays: Record<string, DisplayConfig>` — Keyed by stable monitor ID derived from its hardware path (`"display-<model>_<instance>"`; former index keys `"monitor-N"` are moved automatically at startup): `enabled`, `viewId`, `widgetScale` (`50–200`), `showViewBar`, `viewBarPosition`, `viewBarSize` (`"M" | "L" | "XL"`), `viewBarShowLabels`.
 - `views: ViewConfig[]` — Named workspaces (`id`, `name`, `icon`, `groups: GroupConfig[]`, `standaloneWidgets: StandaloneWidget[]`).
 
 ### 2. `GroupConfig` & `StandaloneWidget`
