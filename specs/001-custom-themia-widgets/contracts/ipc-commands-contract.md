@@ -12,7 +12,7 @@
 | `reset_config` | none | `AppConfig` | Async; resets to v5 factory defaults |
 | `export_config_json` | none | `string` | Pretty-printed JSON export |
 | `import_config_json` | `{ json: string }` | `AppConfig` | Async; validates, merges displays, saves & syncs |
-| `get_monitors` | none | `MonitorInfo[]` | Enumerates physical monitors & scale factors |
+| `get_monitors` | none | `MonitorInfo[]` | Enumerates physical monitors with stable hardware IDs, work areas & scale factors |
 | `get_installed_fonts` | none | `string[]` | Enumerates installed Windows font families |
 | `pick_screen_color` | none | `string \| null` | Async; launches Win32 layered pipette overlay across virtual desktop |
 | `open_settings` | `{ section?: string }` | `void` | Async; spawns or unminimizes/shows/focuses Settings window to foreground (also triggered by `Local\CustomThemiaOpenSettingsEvent` on secondary launch) |
@@ -22,7 +22,7 @@
 ### Layout, Windows & Drag/Drop (`commands/layout_cmd.rs`)
 | Command | Arguments | Returns | Notes |
 |---------|-----------|---------|-------|
-| `save_group_position` | `{ monitorId, viewId, groupId }` | `void` | Persists logical monitor-relative `(x, y)` |
+| `save_group_position` | `{ monitorId, viewId, groupId }` | `void` | Persists logical monitor-relative `(x, y)`; no-op outside edit mode |
 | `resize_group_window` | `{ monitorId, viewId, groupId, width, height }` | `void` | Physical-pixel window auto-size |
 | `set_group_window_rect` | `{ monitorId, viewId, groupId, x, y, width, height }` | `void` | Live 8-way resize window rect |
 | `update_group_rect` | `{ viewId, groupId, x, y, width, height }` | `void` | Commits 8-way resize to config |
@@ -32,7 +32,7 @@
 | `check_point_drop_hover` | `{ monitorId, viewId, fromGroupId, clientX, clientY }` | `string \| null` | Emits `"group-drop-hover"` when dragging out of Group A over Group B |
 | `clear_drop_hover` | none | `void` | Emits `"group-drop-hover"` with `null` |
 | `detach_widget_from_group` | `{ monitorId?, viewId, groupId, widgetId, clientX?, clientY? }` | `void` | Async; moves to hovered Group B or spawns standalone at drop spot |
-| `save_standalone_position` | `{ monitorId, viewId, widgetId }` | `boolean` | Async; returns `false` while LPM held; absorbs into overlapping group on release |
+| `save_standalone_position` | `{ monitorId, viewId, widgetId }` | `boolean` | Async; returns `false` while LPM held; absorbs into overlapping group on release; saves nothing outside edit mode |
 | `resize_standalone_window` | `{ monitorId, viewId, widgetId, width, height }` | `void` | Physical-pixel standalone auto-size |
 | `set_standalone_window_rect` | `{ monitorId, viewId, widgetId, x, y, width, height }` | `void` | Live 8-way standalone resize |
 | `update_standalone_rect` | `{ viewId, widgetId, x, y, width, height }` | `void` | Commits standalone resize |

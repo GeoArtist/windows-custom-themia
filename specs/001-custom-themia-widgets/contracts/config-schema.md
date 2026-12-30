@@ -39,7 +39,7 @@
     "mutedTextColor": "#8e939a"
   },
   "displays": {
-    "monitor-0": {
+    "display-ABC1234_5_1a2b3c4d_0_UID45315": {
       "enabled": true,
       "viewId": "home",
       "widgetScale": 100,

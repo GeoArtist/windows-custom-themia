@@ -26,6 +26,7 @@ Widgets render directly on your desktop wallpaper as transparent, taskbar-hidden
   - **Pure pointer drag-and-squeeze** inside groups (`grabbing` cursor, floating ghost pill, glowing insertion bar, row-shifting reorder) and drag-out to detach or transfer directly to another group with live drop-hover highlighting.
   - One-click **session rollback (`Przywróć sprzed edycji`)** restoring the pre-edit snapshot.
 - **Multi-Monitor Displays, Views & Floating ViewBar** — Independent per-monitor enable/disable, assigned View, widget scale (`50%–200%`), and a floating ViewBar pill for instant desktop view switching.
+- **Stable Placement Across Restarts & Monitor Changes** — Display settings follow the physical monitor, not its position in the Windows display list. Widgets are kept inside the visible work area and return to their saved positions within a few seconds after a monitor is connected, disconnected, or rearranged.
 
 ## Development & Verification
 
@@ -126,11 +127,11 @@ Produces `src-tauri\target\release\custom-themia.exe` compiled with `--features 
 │   ├── Cargo.toml                   # Tauri v2, native-tls reqwest, windows 0.58, custom-protocol
 │   ├── rustfmt.toml                 # Rust formatting rules
 │   └── src/
-│       ├── lib.rs                   # Slim composition root (88 lines)
+│       ├── lib.rs                   # Slim composition root
 │       ├── state.rs                 # AppState, clean_shutdown & drop-hover hit-testing
 │       ├── tray.rs                  # Windows System Tray menu & click handlers
 │       ├── config.rs                # v5 AppConfig, defaults, idempotent migrations & unit tests
-│       ├── window_manager.rs        # Multi-monitor PhysicalPosition sync, topology signature & unit tests
+│       ├── window_manager.rs        # Stable monitor IDs, PhysicalPosition sync, display watcher, topology signature & unit tests
 │       ├── win_desktop.rs           # Mutex, HWND_BOTTOM subclass, fonts, autostart & Win32 pipette overlay
 │       ├── commands/                # config_cmd.rs, layout_cmd.rs, data_cmd.rs
 │       └── providers/               # weather.rs (Open-Meteo) & market.rs (Yahoo / CoinGecko / Binance)
@@ -141,3 +142,10 @@ Produces `src-tauri\target\release\custom-themia.exe` compiled with `--features 
 ## Configuration & Storage
 
 User settings are persisted automatically to `%APPDATA%\custom-themia\config.json` (`version: 5`) and can be backed up or restored via **Ustawienia → Ogólne → Eksportuj / Importuj**.
+
+Display settings are stored per physical monitor. Connecting a monitor to a different graphics port can give it a new ID; in that case set it up again in **Ustawienia → Wyświetlacze**.
+
+## Troubleshooting
+
+- **The Settings window is off-screen** — click the tray icon; the window moves back to the primary monitor when its title bar is out of reach.
+- **Widgets are missing** — check in **Wyświetlacze** that the monitor is enabled, and in the tray menu that widgets are not hidden (**Pokaż / Ukryj widżety**).

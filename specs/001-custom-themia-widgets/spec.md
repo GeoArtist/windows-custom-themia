@@ -56,6 +56,7 @@ A user with multiple Windows monitors (potentially with mixed DPI scaling) wants
 
 1. **Given** multiple displays are detected by Windows, **When** the user opens `Wyświetlacze`, **Then** an interactive monitor map displays every physical monitor with resolution, primary badge, enable toggle, active View selector, widget scale stepper, and ViewBar position/size/label controls.
 2. **Given** ViewBar is enabled on a monitor, **When** the user clicks another View pill on the desktop ViewBar (or changes the View dropdown in Settings), **Then** the desktop windows for that monitor sync immediately without freezing or preventing clean app shutdown.
+3. **Given** widgets are placed on a monitor, **When** Windows lists the monitors in a different order after a restart or the monitor layout changes, **Then** widgets stay assigned to the same physical monitor, remain inside its work area, and keep their saved positions.
 
 ---
 
